@@ -1,0 +1,304 @@
+<!doctype html>
+
+**Compatibility:** Zen Cart 2.0.0–2.2.3 (v1.1.4, 2026-12-23). Zen Cart 2.0.0-2.2.3 compatibility: executeUpgrade signature compatible with 2.0.0/2.0.1 installer base.
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zenX Sophisticated Shipper Instructions</title>
+<style>body{font-family:system-ui,Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#17202a;background:#fff;line-height:1.5}table{border-collapse:collapse}td{border:1px solid #ccd6e0;padding:6px 10px}code{background:#eef3f8;padding:1px 4px;border-radius:3px}pre{background:#eef3f8;padding:12px;overflow:auto}</style>
+</head><body>
+<!-- zenx-instructions:start -->
+<h1>zenX Sophisticated Shipper — Instructions</h1>
+<p>Advanced table-rate and live-carrier shipping for Zen Cart</p>
+<p>2.2.0–2.2.2. Table methods need <strong>no carrier account</strong>; optional</p>
+<p>USPS, UPS, FedEx and Freightquote calculators use your own</p>
+<p>carrier credentials. PHP 8.0+ and cURL for live rates.</p>
+<h2>Install</h2>
+<ul>
+<li>Upload the <code>ZenxSophisticatedShipper</code> folder to <code>zc_plugins/</code>.</li>
+<li>Admin &gt; Modules &gt; Plugin Manager &gt; install **zenX Sophisticated</li>
+<li>Shipper**. This creates the methods/regions tables (with editable</li>
+<li>example methods), product tag/rate/dimension/freight columns, and</li>
+<li>the Tools admin page.</li>
+<li>Admin &gt; Modules &gt; Shipping &gt; <strong>zenX Sophisticated Shipper</strong> &gt;</li>
+<li>Install, then set Enable = True, tax class/basis, sort order,</li>
+<li>origin/units and any live-carrier credentials.</li>
+<li>Admin &gt; Tools &gt; <strong>zenX Sophisticated Shipper</strong>: edit the example</li>
+<li>methods/regions to your real rates, or delete them and build</li>
+<li>your own. Use the Test quote form before going live.</li>
+</ul>
+<p>Disable any other shipping module you no longer want quoted, or</p>
+<p>customers will see both sets of options.</p>
+<h2>Concepts</h2>
+<ul>
+<li>A <strong>method</strong> is a customer-facing option (Standard Ground,</li>
+<li>Express, Store Pickup, Freight — call store...).</li>
+<li><strong>Product selection</strong> decides which products a method serves:</li>
+<li>- <em>Fallover</em> — every product not specifically assigned elsewhere.</li>
+<li>- <em>All products</em> — always offered.</li>
+<li>- <em>Custom tag</em> — products whose product-edit **Sophisticated</li>
+<li>Shipper Tag** matches one of the method&#x27;s selection values.</li>
+<li>- <em>Category IDs</em> — products in those categories or any</li>
+<li>subcategory.</li>
+<li>- <em>Manufacturer IDs or names</em>.</li>
+<li>- <em>Product IDs or models</em>.</li>
+<li>- A product matched by a specific method (tag/category/</li>
+<li>manufacturer/product) ships only by its specific methods plus</li>
+<li>any All-products methods. Otherwise fallover methods apply.</li>
+<li>- <strong>Exclusions</strong> remove products from a method:</li>
+<li><code>tag:Heavy</code>, <code>category:12</code>, <code>manufacturer:5</code>, <code>product:MODEL</code>,</li>
+<li>or a bare tag/model/ID.</li>
+<li>A <strong>region</strong> belongs to a method and carries the rate. Regions</li>
+<li>are tried in sort order; the first match with a covering rate</li>
+<li>table wins. Put specific regions before broad ones.</li>
+<li>Mixed carts whose items belong to different methods produce</li>
+<li><strong>combined options</strong> (one method choice per product group, costs</li>
+<li>added, titles joined with +).</li>
+</ul>
+<h2>Region definitions</h2>
+<p>Comma/newline separated tokens. Kinds combine with AND, values</p>
+<p>within a kind are OR, <code>!</code> excludes. Blank = everywhere.</p>
+<table>
+<tr><td>Example</td><td>Matches</td></tr>
+<tr><td><code>country:US</code></td><td>United States</td></tr>
+<tr><td><code>country:US, state:NY</code></td><td>Florida</td></tr>
+<tr><td><code>country:US, state:NY, state:NJ</code></td><td>New York or New Jersey</td></tr>
+<tr><td><code>postcode:10001</code></td><td>one postcode</td></tr>
+<tr><td><code>postcode:100*</code></td><td>postcodes starting 100</td></tr>
+<tr><td><code>postcode:10001-10010</code></td><td>postcode range</td></tr>
+<tr><td><code>city:New York</code></td><td>New York</td></tr>
+<tr><td><code>country:*</code></td><td>everywhere (rest of world, put last)</td></tr>
+<tr><td><code>country:US, !state:HI, !state:AK</code></td><td>US except Hawaii/Alaska</td></tr>
+<tr><td><code>US:10001</code></td><td>legacy country:postcode form</td></tr>
+<tr><td><code>10001, 10002</code></td><td>bare postcode list</td></tr>
+</table>
+<p>State accepts the code (<code>state:NY</code>) or full name</p>
+<p>(<code>state:New York</code>). Zone is accepted as an alias for state.</p>
+<h2>Rate tables</h2>
+<p>Each region has a <strong>basis</strong> (weight, merchandise value, quantity</p>
+<p>or packages) and any combination of:</p>
+</p><ul>
+<li><strong>Rate table tiers:</strong> <code>1:7.95, 2:9.95, 5:12.95, *:0.65/lb</code></li>
+<li>means up to 1 costs 7.95, up to 2 costs 9.95, up to 5 costs</li>
+<li>12.95, and each unit over 5 adds 0.65. The overage suffix can</li>
+<li>be <code>/lb</code>, <code>/kg</code>, <code>/unit</code>, <code>/each</code> or omitted. Without an</li>
+<li>overage entry, amounts above the last tier do not quote from</li>
+<li>that region (the next matching region is tried).</li>
+<li><strong>Block rates:</strong> <code>block:5:10</code> — every started block of 5 basis</li>
+<li>units costs 10 (nested/block pricing).</li>
+<li><strong>Flat rate</strong> added to the tier charge (or alone, with a blank</li>
+<li>table, for a simple flat rate).</li>
+<li><strong>Per unit</strong> — per basis unit, added.</li>
+<li><strong>Percent of value</strong> — percent of merchandise value, added.</li>
+<li><strong>Per item</strong> — per cart item, added.</li>
+</ul>
+<p>Example combination: basis weight, table <code>5:10, *:1/lb</code>, flat</p>
+<p>2.00, percent 1% — a 7 lb, $100 shipment costs</p>
+<p>10 + 2×1 + 2 + 1 = $15.00 before method-level fees.</p>
+<h2>Live carrier calculators (USPS / UPS / FedEx / Freightquote)</h2>
+<p>Any method can be a <strong>table</strong> method or a live calculator method.</p>
+<p>This mirrors Advanced Shipper: product selection, fallover,</p>
+<p>regions, source/drop-ship address per region, scheduling,</p>
+<p>handling/surcharges, packaging and title templates all work the</p>
+<p>same; only the base rate comes from the carrier.</p>
+</p><ul>
+<li>In <strong>Modules &gt; Shipping &gt; zenX Sophisticated Shipper</strong>, enter</li>
+<li>the global origin address, weight/dimension units, default</li>
+<li>package dimensions, and credentials for each carrier you use.</li>
+<li>Test/sandbox switches are separate per carrier.</li>
+<li>In <strong>Tools &gt; zenX Sophisticated Shipper</strong>, click **Add disabled</li>
+<li>USPS / UPS / FedEx / Freightquote examples**, or edit a method</li>
+<li>and set <strong>Calculator</strong>.</li>
+<li>Set <strong>Carrier services</strong> (blank = every returned service),</li>
+<li>rate type, residential/commercial, markup percent/flat,</li>
+<li>cheapest-only or all services, declared value, signature and</li>
+<li>freight accessorials.</li>
+<li>Keep a region rate table on live methods: it is the</li>
+<li><strong>fallback</strong> when credentials are missing or the carrier API</li>
+<li>cannot quote (unless fallback is turned off). Region flat /</li>
+<li>per-item / percent fields are add-ons to the carrier charge.</li>
+<li>For drop-shipping, set the **source company/address/city/</li>
+<li>state/postcode/country on the region**. Blank source fields use</li>
+<li>the global origin. Different regions of one method can rate</li>
+<li>from different warehouses/manufacturers.</li>
+<li>Enable the method and run <strong>Test quote</strong> with weight, value,</li>
+<li>quantity and dimensions.</li>
+</ul>
+<p>Carrier notes:</p>
+</p><ul>
+<li><strong>USPS:</strong> OAuth Consumer Key/Secret from the USPS Customer</li>
+<li>Onboarding Portal. Domestic and international Prices v3.</li>
+<li>Services are mail classes such as <code>USPS_GROUND_ADVANTAGE</code>,</li>
+<li><code>PRIORITY_MAIL</code>, <code>PRIORITY_MAIL_EXPRESS</code>. Price type</li>
+<li>RETAIL/COMMERCIAL/CONTRACT; optional account type/number.</li>
+<li>Multi-package shipments are priced per package and combined by</li>
+<li>service.</li>
+<li><strong>UPS:</strong> OAuth Client ID/Secret from the UPS Developer Portal</li>
+<li>with Rating API enabled, plus account/shipper number for</li>
+<li>negotiated rates. Service codes such as <code>03</code> Ground, <code>12</code></li>
+<li>3 Day Select, <code>02</code> 2nd Day Air, <code>01</code> Next Day Air. Each selected</li>
+<li>service is rated separately.</li>
+<li><strong>FedEx:</strong> Developer Portal API Key/Secret and account number.</li>
+<li>Rates and Transit Times API. Services such as <code>FEDEX_GROUND</code>,</li>
+<li><code>FEDEX_HOME_DELIVERY</code>, <code>FEDEX_2_DAY</code>, <code>STANDARD_OVERNIGHT</code>.</li>
+<li>Rate type ACCOUNT/LIST/PREFERRED. Child-key grant fields are</li>
+<li>supported for compatible/integrator accounts.</li>
+<li><strong>Freightquote:</strong> C.H. Robinson Navisphere Client ID/Secret and</li>
+<li>customer code. LTL (or TL) quotes with carrier names and</li>
+<li>transit days. Product edit fields provide freight class, NMFC,</li>
+<li>package type, quantity per pallet, hazmat and stackable.</li>
+<li>Accessorial codes include <code>RES</code>, <code>LFT</code>, <code>IDL</code>, <code>CON</code>, <code>LTD</code>,</li>
+<li><code>TERM</code>; residential delivery adds RES+LFT automatically.</li>
+<li>This module quotes freight; it does not book it.</li>
+</ul>
+<p>Packages: own-box products ship as their own packages; other</p>
+<p>items are consolidated and split at the method max package</p>
+<p>weight or carrier limit (USPS 70 lb, UPS/FedEx 150 lb).</p>
+<p>Shipment weight limits and freight takeover:</p>
+<ul>
+<li>Every method has <strong>Min shipment weight</strong> and <strong>Max shipment
+weight</strong> (total shipment weight, 0 = no limit). Outside the
+range the method does not quote.</li>
+<li>Parcel carriers also stop at their carrier cap - USPS 70 lb,
+UPS/FedEx 150 lb <strong>total</strong> - instead of splitting a heavy
+shipment into many parcel boxes. Set a higher Max shipment
+weight on the method only if you really ship multi-package
+parcel over the cap. A single own-box package over the
+carrier per-package cap never quotes parcel.</li>
+<li><strong>Freight takeover:</strong> once a Freightquote method actually
+quotes at or over its activation weight (its Min shipment
+weight; if that is 0, over 150 lb), every other shipping
+method for those items is hidden except store pickup. So a
+700 lb cart shows freight and pickup only - no parcel or
+table rates. Below the activation weight freight is just
+another option and hides nothing. The carrier examples seed
+freight with Min shipment weight 150 and parcel/table
+examples with Max shipment weight at their caps; set the
+same values on existing methods after upgrading.</li>
+</ul>
+<p>Product</p>
+<p>dimensions are used when entered; otherwise the default package</p>
+<p>dimensions apply. Packaging weight is added per package.</p>
+<p>Declared value over $100 is sent when enabled. Identical quotes</p>
+<p>and OAuth tokens are cached for the configured minutes. Debug</p>
+<p>Logging records carrier errors without credentials/tokens.</p>
+<p>Title templates also support <code>{carrier}</code>, <code>{service}</code> and</p>
+<p><code>{method_extra_title}</code>. Without a template, the carrier service</p>
+<p>name is appended to the method title and carrier transit days</p>
+<p>drive the estimated delivery date when returned.</p>
+<h2>Method charges and rules</h2>
+<ul>
+<li><strong>Handling fee</strong>, <strong>surcharge flat</strong>, <strong>surcharge percent</strong></li>
+<li>(of the region rate).</li>
+<li><strong>Insurance surcharge:</strong> percent of merchandise value and/or</li>
+<li>flat, with optional minimum/maximum. This is your own charge;</li>
+<li>it does not buy carrier insurance.</li>
+<li><strong>Large-order surcharge</strong> when merchandise value reaches a</li>
+<li>threshold.</li>
+<li><strong>Free over</strong> merchandise value (handling/surcharges are also</li>
+<li>waived). Never-free products still cannot ride a $0 method</li>
+<li>(pickup excepted).</li>
+<li><strong>Minimum / maximum charge</strong> caps.</li>
+<li><strong>Store pickup</strong> methods title as Ready today / Ready by date.</li>
+<li><strong>Contact-store</strong> methods show your contact text instead of a</li>
+<li>calculated rate (useful for freight/oversize).</li>
+</ul>
+<h2>Individual product rates</h2>
+<p>On the product edit page: <strong>Individual Shipping Rate</strong> (blank =</p>
+<p>method table rate, 0 = $0), optional US / Canada / International</p>
+<p>rates, each-additional-unit rate, per-line maximum, and mode</p>
+<p><em>Replace method rate</em> or <em>Add on top of method rate</em>. Replace</p>
+<p>lines are excluded from weight/value table math; their exact</p>
+<p>charge is added to the chosen option and noted in the title.</p>
+<h2>Always free / never free</h2>
+<ul>
+<li>Always Free Shipping products (and virtual products) ship free</li>
+<li>and are excluded from table math.</li>
+<li><strong>Never Free Shipping</strong> (product edit radio, value 3) items do</li>
+<li>not ride a $0 shipping method, pickup excepted.</li>
+</ul>
+<h2>Packaging</h2>
+<ul>
+<li><strong>Package weight</strong> per package is added to the rated weight.</li>
+<li><strong>Max package weight</strong> splits heavier shipments into multiple</li>
+<li>packages (for package-basis tables and per-package weight).</li>
+<li>Products flagged ships-in-own-box each count as a package.</li>
+<li><strong>Dimensional divisor:</strong> when product length/width/height are</li>
+<li>known, dim weight = L×W×H/divisor (139 in/lb, 5000 cm/kg) and</li>
+<li>the greater of actual/dim weight is rated.</li>
+<li>Attribute weight adjustments are included.</li>
+</ul>
+<h2>Scheduling and titles</h2>
+<ul>
+<li><strong>Processing days:</strong> 0 = in stock / ready today, ships the same</li>
+<li>business day.</li>
+<li><strong>Transit min/max</strong> business days, <strong>order cutoff</strong> (HH:MM),</li>
+<li><strong>shipping weekdays</strong> (1=Mon..7=Sun) and <strong>holidays</strong></li>
+<li>(YYYY-MM-DD list) drive the estimated delivery date.</li>
+<li><strong>Available from/to</strong> date-times schedule a method on/off</li>
+<li>(promotions, seasonal methods).</li>
+<li><strong>Title template</strong> placeholders: <code>{method}</code> <code>{date}</code></li>
+<li><code>{ship_date}</code> <code>{transit}</code> <code>{processing}</code> <code>{weight}</code></li>
+<li><code>{packages}</code> <code>{carrier}</code> <code>{service}</code> <code>{method_extra_title}</code>.</li>
+<li>Blank = automatic title with estimated delivery.</li>
+</ul>
+<h2>Test quote, clone, import/export</h2>
+<p>Tools &gt; zenX Sophisticated Shipper includes a test-quote</p>
+<p>simulator (country/postcode/state/city/weight/value/quantity/</p>
+<p>tag/dimensions), method cloning, and JSON export/import of all methods and</p>
+<p>regions — build rates on a test store, export, import live.</p>
+<h2>Settings (Modules &gt; Shipping)</h2>
+<p>Enable, tax, zone, package weight, contact text, origin,</p>
+<p>units/default dimensions, currency conversion, carrier timeout/</p>
+<p>cache, USPS/UPS/FedEx/Freightquote credentials and test modes,</p>
+<p>freight defaults, debug logging and sort order.</p>
+<h2>Uninstall and complete removal</h2>
+<p>Plugin Manager uninstall removes the admin page and module</p>
+<p>settings. Methods/regions tables and product columns/data are</p>
+<p>retained so reinstalling restores your setup. To remove</p>
+<p>everything, after uninstalling run (adjust DB_PREFIX if used):</p>
+<pre><code>
+DROP TABLE IF EXISTS zenx_soph_regions;
+DROP TABLE IF EXISTS zenx_soph_methods;
+ALTER TABLE products
+  DROP COLUMN zenx_soph_tag,
+  DROP COLUMN zenx_soph_individual_rate,
+  DROP COLUMN zenx_soph_individual_rate_us,
+  DROP COLUMN zenx_soph_individual_rate_ca,
+  DROP COLUMN zenx_soph_individual_rate_intl,
+  DROP COLUMN zenx_soph_individual_rate_additional,
+  DROP COLUMN zenx_soph_individual_rate_max,
+  DROP COLUMN zenx_soph_individual_rate_mode,
+  DROP COLUMN zenx_soph_freight_class,
+  DROP COLUMN zenx_soph_nmfc,
+  DROP COLUMN zenx_soph_package_type,
+  DROP COLUMN zenx_soph_pallet_qty,
+  DROP COLUMN zenx_soph_hazmat,
+  DROP COLUMN zenx_soph_stackable;
+</code></pre>
+<p>Never drop stock Zen Cart columns such as</p>
+<p><code>product_is_always_free_shipping</code>, <code>products_length</code>,</p>
+<p><code>products_width</code>, <code>products_height</code> or</p>
+<p><code>product_ships_in_own_box</code> — they belong to Zen Cart.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>No options at checkout:</strong> module enabled in Modules &gt;</li>
+<li>Shipping? Method enabled, inside its availability dates, with</li>
+<li>at least one enabled region matching the destination and a rate</li>
+<li>table covering the amount? Run the test quote.</li>
+<li><strong>Wrong method for a product:</strong> check specific assignments</li>
+<li>(tag/category/manufacturer/product) — they override fallover.</li>
+<li><strong>Rate too high/low:</strong> check package weight, dimensional</li>
+<li>divisor, handling/surcharges, and whether an earlier region</li>
+<li>matched first.</li>
+<li><strong>Both old and new options show:</strong> disable the other shipping</li>
+<li>module in Modules &gt; Shipping.</li>
+</ul>
+<ul>
+<li><strong>Live carrier method falls back / does not quote:</strong> check</li>
+<li>credentials, test vs production mode, origin postcode, service</li>
+<li>codes, account number and product dimensions/weight. Enable</li>
+<li>Debug Logging and check</li>
+<li><code>logs/zenx_sophisticated_shipper_debug.log</code>.</li>
+</ul>
+<!-- zenx-instructions:end -->
+</body></html>
